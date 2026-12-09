@@ -368,3 +368,19 @@ Forecast uncertainty bounds are heuristic residual-based estimates, not statisti
 - Frontend rendering latency improvements have not been benchmarked.
 - Model accuracy depends on dataset characteristics.
 - Python statement coverage does not measure frontend test coverage.
+
+### Final Production Lighthouse Audit
+
+- Performance: 100/100
+- Accessibility: 100/100
+- Best Practices: 100/100
+- SEO: 100/100
+- Agentic Browsing: 2/2
+- First Contentful Paint: 0.5 seconds
+- Largest Contentful Paint: 0.5 seconds
+- Total Blocking Time: 0 ms
+- Cumulative Layout Shift: 0
+- Speed Index: 0.8 seconds
+
+Measured using Lighthouse desktop audit on the deployed
+production homepage. Results may vary between runs.
