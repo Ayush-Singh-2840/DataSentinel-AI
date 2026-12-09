@@ -1,0 +1,323 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="DataSentinel AI transforms time-series data into actionable insights using anomaly detection, predictive forecasting, and Google Gemini AI.">
+  <title>DataSentinel AI — Predictive Intelligence &amp; Anomaly Detection</title>
+  <link rel="icon" type="image/svg+xml" href="{{ url_for('static', filename='favicon.svg') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/styles.css') }}">
+</head>
+<body>
+  <a href="#main-content" class="skip-link">Skip to main content</a>
+
+  <header class="site-header">
+    <div class="container header-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">DS</div>
+        <div>
+          <h1 class="brand-title">DataSentinel AI</h1>
+          <p class="brand-subtitle">Predictive Intelligence, Isolation Forest Anomaly Detection &amp; Gemini Advisory</p>
+        </div>
+      </div>
+      <div class="header-meta">
+        <span class="pill-badge" id="system-status-badge">Ready for Analysis</span>
+      </div>
+    </div>
+  </header>
+
+  <main id="main-content" class="container main-layout" tabindex="-1">
+    <!-- Control & Upload Section -->
+    <section class="card control-panel" aria-labelledby="ingest-heading">
+      <div class="section-header">
+        <div>
+          <h2 id="ingest-heading" class="section-title">1. Ingest Time-Series Dataset</h2>
+          <p class="section-desc">
+            Upload a UTF-8 CSV file (max {{ max_upload_mb }} MB) with a timestamp column and numeric metrics, or launch the instant synthetic telemetry demo.
+          </p>
+        </div>
+        <div class="demo-actions">
+          <button type="button" id="run-demo-btn" class="btn btn-primary">
+            Run Demo Analysis
+          </button>
+          <a href="/api/demo/download" class="btn btn-secondary" download="demo_telemetry.csv">
+            Download Sample CSV
+          </a>
+        </div>
+      </div>
+
+      <form id="upload-form" class="upload-grid" novalidate>
+        <div class="dropzone-wrapper">
+          <label for="csv-file-input" class="field-label">CSV Dataset File</label>
+          <div
+            id="dropzone"
+            class="dropzone"
+            role="button"
+            tabindex="0"
+            aria-controls="csv-file-input"
+            aria-describedby="file-constraints-hint"
+          >
+            <input
+              type="file"
+              id="csv-file-input"
+              name="file"
+              accept=".csv,text/csv"
+              class="sr-only-input"
+              aria-describedby="file-constraints-hint"
+            >
+            <p class="dropzone-primary" id="dropzone-label">
+              Choose a <strong>.csv</strong> file or drag and drop here
+            </p>
+            <p class="dropzone-hint" id="file-constraints-hint">
+              Requirements: .csv format, UTF-8 text, at least 15 rows, max {{ max_upload_mb }} MB.
+            </p>
+          </div>
+        </div>
+
+        <div class="form-controls-col">
+          <div class="field-group">
+            <label for="horizon-select" class="field-label">Forecast Horizon</label>
+            <select id="horizon-select" name="horizon" class="select-input">
+              <option value="7">7 future steps</option>
+              <option value="14" selected>14 future steps (Default)</option>
+              <option value="21">21 future steps</option>
+              <option value="30">30 future steps</option>
+            </select>
+          </div>
+
+          <button type="submit" id="analyze-btn" class="btn btn-accent btn-full" disabled>
+            Analyze Uploaded CSV
+          </button>
+        </div>
+      </form>
+
+      <!-- Dynamic Column Switcher (revealed after first analysis if multiple columns exist) -->
+      <div id="column-switcher" class="column-switcher hidden" aria-label="Dataset column selection">
+        <div class="field-group">
+          <label for="date-col-select" class="field-label">Timestamp Column</label>
+          <select id="date-col-select" class="select-input"></select>
+        </div>
+        <div class="field-group">
+          <label for="target-col-select" class="field-label">Target Metric Column</label>
+          <select id="target-col-select" class="select-input"></select>
+        </div>
+        <div class="switcher-action">
+          <button type="button" id="rerun-columns-btn" class="btn btn-secondary">
+            Re-analyze Selected Metric
+          </button>
+        </div>
+      </div>
+
+      <!-- Accessible Status & Error Feedback -->
+      <div id="status-banner" class="status-banner hidden" aria-live="polite"></div>
+      <div id="error-banner" class="error-banner hidden" role="alert" aria-live="assertive"></div>
+    </section>
+
+    <!-- Empty State Guidance -->
+    <section id="empty-state" class="card empty-state" aria-labelledby="welcome-heading">
+      <h2 id="welcome-heading" class="section-title">How DataSentinel AI Makes Time-Series Data Think</h2>
+      <div class="feature-overview-grid">
+        <article class="mini-card">
+          <h3>Hygiene &amp; Diagnostics</h3>
+          <p>Detects missing values, duplicate timestamps, cadence intervals, skewness, autocorrelation, and trend momentum using vectorized Pandas &amp; NumPy.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Isolation Forest Detection</h3>
+          <p>Scores rolling residuals, local z-scores, and first/second derivatives to surface multivariate operational anomalies with severity tiers.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Chronological Validation</h3>
+          <p>Evaluates recursive lag-and-harmonic Ridge forecasts on a strict future holdout window against Naive &amp; Moving-Average baselines using real MAE &amp; RMSE.</p>
+        </article>
+        <article class="mini-card">
+          <h3>Gemini Decision Intelligence</h3>
+          <p>Sends only sanitized aggregate telemetry to Google Gemini for prioritized recommendations—with a deterministic rule-based fallback if offline.</p>
+        </article>
+      </div>
+    </section>
+
+    <!-- Results Dashboard (hidden until analysis completes) -->
+    <div id="results-dashboard" class="dashboard-stack hidden">
+      <!-- Report Export & Active Dataset Bar -->
+      <section class="card export-bar" aria-labelledby="active-analysis-heading">
+        <div>
+          <h2 id="active-analysis-heading" class="section-title">Active Intelligence Summary</h2>
+          <p id="active-dataset-meta" class="section-desc"></p>
+        </div>
+        <div class="export-actions" role="group" aria-label="Download analysis reports">
+          <button type="button" id="export-md-btn" class="btn btn-secondary">Download Report (.md)</button>
+          <button type="button" id="export-json-btn" class="btn btn-secondary">Download JSON (.json)</button>
+          <button type="button" id="export-csv-btn" class="btn btn-secondary">Export Anomalies &amp; Forecast (.csv)</button>
+        </div>
+      </section>
+
+      <!-- KPI Cards -->
+      <section aria-labelledby="kpi-heading">
+        <h2 id="kpi-heading" class="sr-only">Key Performance and Diagnostic Indicators</h2>
+        <div id="kpi-grid" class="kpi-grid"></div>
+      </section>
+
+      <!-- Interactive Charts Grid -->
+      <section class="charts-grid" aria-label="Time-series visualizations">
+        <article class="card chart-card" aria-labelledby="anomaly-chart-heading">
+          <div class="card-header-row">
+            <div>
+              <h2 id="anomaly-chart-heading" class="section-title">Historical Series &amp; Isolation Forest Anomalies</h2>
+              <p class="section-desc">Observed values against rolling median baseline with flagged anomaly events.</p>
+            </div>
+            <button
+              type="button"
+              id="toggle-history-table-btn"
+              class="btn btn-ghost"
+              aria-expanded="false"
+              aria-controls="history-accessible-table-wrap"
+            >
+              Show Data Table
+            </button>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="anomaly-chart" role="img" aria-label="Line chart of historical metric values, rolling baseline, and detected anomalies"></canvas>
+          </div>
+          <div id="history-accessible-table-wrap" class="accessible-table-wrap hidden" tabindex="0" aria-label="Historical series and anomaly data table">
+            <table class="data-table" id="history-accessible-table"></table>
+          </div>
+        </article>
+
+        <article class="card chart-card" aria-labelledby="forecast-chart-heading">
+          <div class="card-header-row">
+            <div>
+              <h2 id="forecast-chart-heading" class="section-title">Chronological Validation &amp; Future Forecast</h2>
+              <p class="section-desc">Out-of-sample holdout predictions and multi-step forecast with 95% confidence band.</p>
+            </div>
+            <button
+              type="button"
+              id="toggle-forecast-table-btn"
+              class="btn btn-ghost"
+              aria-expanded="false"
+              aria-controls="forecast-accessible-table-wrap"
+            >
+              Show Data Table
+            </button>
+          </div>
+          <div class="chart-canvas-wrap">
+            <canvas id="forecast-chart" role="img" aria-label="Line chart of chronological validation fit and future forecast with 95 percent confidence intervals"></canvas>
+          </div>
+          <div id="forecast-accessible-table-wrap" class="accessible-table-wrap hidden" tabindex="0" aria-label="Forecast and validation data table">
+            <table class="data-table" id="forecast-accessible-table"></table>
+          </div>
+        </article>
+      </section>
+
+      <!-- Gemini Insights Panel -->
+      <section class="card insights-panel" aria-labelledby="insights-heading">
+        <div class="card-header-row">
+          <div>
+            <h2 id="insights-heading" class="section-title">AI Decision Intelligence &amp; Actionable Recommendations</h2>
+            <p id="insights-source-note" class="section-desc"></p>
+          </div>
+          <div class="insights-badges">
+            <span id="insights-engine-badge" class="pill-badge"></span>
+            <span id="insights-risk-badge" class="pill-badge"></span>
+          </div>
+        </div>
+
+        <div class="insights-body">
+          <div class="insight-summary-box">
+            <h3>Executive Summary</h3>
+            <p id="insights-exec-summary"></p>
+            <h3 class="mt-sm">Forecast Outlook</h3>
+            <p id="insights-forecast-outlook"></p>
+          </div>
+          <div class="insight-findings-box">
+            <h3>Key Statistical &amp; Operational Findings</h3>
+            <ul id="insights-findings-list" class="clean-list"></ul>
+          </div>
+        </div>
+
+        <h3 class="mt-md">Prioritized Action Plan</h3>
+        <div id="recommendations-grid" class="recommendations-grid"></div>
+      </section>
+
+      <!-- Model Comparison & Data Quality Split -->
+      <section class="two-col-grid" aria-label="Validation metrics and data hygiene">
+        <article class="card" aria-labelledby="metrics-heading">
+          <h2 id="metrics-heading" class="section-title">Chronological Validation &amp; Baseline Comparison</h2>
+          <p id="validation-split-desc" class="section-desc"></p>
+          <div class="table-scroll" tabindex="0" aria-label="Forecast error comparison table">
+            <table class="data-table" id="model-metrics-table">
+              <thead>
+                <tr>
+                  <th scope="col">Model</th>
+                  <th scope="col">MAE</th>
+                  <th scope="col">RMSE</th>
+                  <th scope="col">MAPE (%)</th>
+                </tr>
+              </thead>
+              <tbody id="model-metrics-tbody"></tbody>
+            </table>
+          </div>
+        </article>
+
+        <article class="card" aria-labelledby="quality-heading">
+          <h2 id="quality-heading" class="section-title">Data Quality &amp; Statistical Profile</h2>
+          <p class="section-desc">Missing value detection, duplicate hygiene, and distribution diagnostics.</p>
+          <div id="quality-stats-grid" class="kv-grid"></div>
+          <ul id="cleaning-actions-list" class="clean-list mt-sm"></ul>
+        </article>
+      </section>
+
+      <!-- Anomaly Detection Table -->
+      <section class="card" aria-labelledby="anomaly-table-heading">
+        <div class="card-header-row">
+          <div>
+            <h2 id="anomaly-table-heading" class="section-title">Detected Anomalies Register</h2>
+            <p class="section-desc">Isolation Forest multivariate flags ranked by risk score.</p>
+          </div>
+          <div class="filter-group">
+            <label for="severity-filter" class="field-label sr-only">Filter anomalies by severity</label>
+            <select id="severity-filter" class="select-input">
+              <option value="ALL">All Severities</option>
+              <option value="Critical">Critical Only</option>
+              <option value="High">High Only</option>
+              <option value="Medium">Medium Only</option>
+            </select>
+          </div>
+        </div>
+        <div class="table-scroll" tabindex="0" aria-label="Detected anomalies table">
+          <table class="data-table">
+            <thead>
+              <tr>
+                <th scope="col">Timestamp</th>
+                <th scope="col">Observed Value</th>
+                <th scope="col">Expected Baseline</th>
+                <th scope="col">Deviation</th>
+                <th scope="col">Z-Score</th>
+                <th scope="col">Severity</th>
+                <th scope="col">Diagnostic Explanation</th>
+              </tr>
+            </thead>
+            <tbody id="anomalies-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- Prediction Limitations & Methodology -->
+      <section class="card limitations-card" aria-labelledby="limitations-heading">
+        <h2 id="limitations-heading" class="section-title">Model Scope &amp; Prediction Limitations</h2>
+        <p class="section-desc">Transparent disclosure of forecasting assumptions, error compounding, and univariate constraints.</p>
+        <ul id="limitations-list" class="clean-list"></ul>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <p>DataSentinel AI &mdash; PromptWars x Rungta University (Challenge 2: Intelligence &amp; Prediction).</p>
+      <p>Built for transparent, secure, and accessible time-series intelligence.</p>
+    </div>
+  </footer>
+
+  <script src="{{ url_for('static', filename='js/chart.umd.min.js') }}"></script>
+  <script src="{{ url_for('static', filename='js/app.js') }}"></script>
+</body>
+</html>

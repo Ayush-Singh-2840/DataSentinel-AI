@@ -1,2 +1,144 @@
-# DataSentinel-AI
-AI-powered predictive intelligence and anomaly detection platform using Google Gemini.
+# DataSentinel AI
+
+> **PromptWars x Rungta University — Challenge 2: Intelligence & Prediction — Make Data Think.**
+
+**DataSentinel AI** is a production-ready predictive intelligence web application that transforms raw time-series CSV datasets into statistical diagnostics, Isolation Forest anomaly alerts, chronologically validated forecasts with baseline comparisons, and actionable Google Gemini recommendations.
+
+---
+
+## Core Capabilities & Problem Alignment
+
+| Feature | How It Solves the Challenge |
+| --- | --- |
+| **Strict CSV Validation & Hygiene** | Enforces UTF-8, size/dimension bounds, and detects missing values, invalid timestamps, and duplicate rows before modeling. |
+| **Vectorized Statistical Analysis** | Computes cadence, dispersion (IQR, CV%, skewness, kurtosis), trend momentum, and lag-1 / lag-7 autocorrelation via Pandas & NumPy. |
+| **Isolation Forest Anomaly Detection** | Engineers rolling median residuals, local z-scores, and 1st/2nd differences to flag multivariate anomalies ranked by severity (`Critical`, `High`, `Medium`). |
+| **Chronological Forecasting & Baselines** | Evaluates a causal Ridge autoregressive + cyclical harmonic pipeline on a strict chronological holdout window against **Naive Persistence** and **7-Step Moving Average** baselines using actual **MAE, RMSE, and MAPE**. |
+| **Google Gemini Decision Intelligence** | Sends only compact, sanitized summary statistics to `google-genai` (`gemini-3.5-flash-lite`) with prompt-injection boundaries and timeouts—falling back gracefully to a deterministic rule-based engine when unavailable. |
+| **Downloadable Reports & Accessibility** | Exports sanitized Markdown, JSON, and formula-safe CSV reports; implements WCAG 2.2 AA semantics, keyboard navigation, high-contrast dark navy UI, and tabular alternatives for all charts. |
+
+---
+
+## Project Structure
+
+```text
+DataSentinel-AI/
+├── app.py                     # Flask application factory, routes, security headers
+├── services/
+│   ├── config.py              # Environment configuration loader
+│   ├── rate_limiter.py        # Sliding-window per-IP rate limiter
+│   ├── validator.py           # In-memory CSV validation & identifier sanitization
+│   ├── analyzer.py            # Missing/duplicate detection & vectorized stats
+│   ├── anomaly.py             # Isolation Forest anomaly detection
+│   ├── forecaster.py          # Chronological validation, baselines & forecasts
+│   ├── gemini_service.py      # google-genai integration & deterministic fallback
+│   └── report_service.py      # Markdown, JSON & formula-safe CSV exports
+├── templates/index.html       # Semantic WCAG 2.2 AA dashboard
+├── static/                    # High-contrast dark navy CSS, Chart.js & XSS-safe JS
+├── data/demo_telemetry.csv    # 182-row synthetic telemetry demo dataset
+├── tests/                     # Pytest unit & integration suite
+├── .github/workflows/ci.yml   # GitHub Actions CI pipeline
+├── Dockerfile                 # Cloud Run production container
+├── .dockerignore
+├── .env.example
+├── requirements.txt
+└── SECURITY.md
+```
+
+---
+
+## Local Setup & Execution
+
+```bash
+# 1. Create and activate a virtual environment
+python3 -m venv .venv
+source .venv/bin/activate
+
+# 2. Install dependencies
+pip install -r requirements.txt
+
+# 3. Configure environment variables (optional for fallback mode; required for live Gemini)
+cp .env.example .env
+# Edit .env and set GEMINI_API_KEY=...
+
+# 4. Run locally
+python app.py
+# Or production WSGI server:
+gunicorn --bind 0.0.0.0:8080 --workers 2 --threads 4 app:app
+```
+
+Open `http://localhost:8080` in your browser and click **Run Demo Analysis** for an instant walkthrough.
+
+---
+
+## Testing & Coverage
+
+```bash
+pytest --cov=services --cov=app --cov-report=term-missing
+```
+
+All Gemini API calls are mocked in unit/integration tests, while `test_app.py` verifies the full `/api/demo`, `/api/analyze`, `/api/export`, `/health`, rate limiting, and security headers.
+
+---
+
+## Google Cloud Run Deployment
+
+```bash
+gcloud run deploy datasentinel-ai \
+  --source . \
+  --platform managed \
+  --region asia-south1 \
+  --allow-unauthenticated \
+  --set-env-vars "FLASK_DEBUG=false,GEMINI_MODEL=gemini-3.5-flash-lite" \
+  --set-secrets "GEMINI_API_KEY=GEMINI_API_KEY:latest"
+```
+
+---
+
+## Prediction Limitations
+
+- **Univariate Scope**: Forecasts rely solely on historical target values and calendar harmonics; unmodeled external events (outages, marketing launches, policy shifts) cannot be anticipated.
+- **Error Compounding**: Multi-step recursive forecasts feed prior predictions into subsequent lags, widening 95% confidence bounds over longer horizons.
+- **Sample Size Sensitivity**: Short series limit multi-season generalization in chronological validation.
+- **Contamination Assumptions**: Isolation Forest assumes anomalies form a small minority (<10%) of observations.
+
+## Quality Assurance and Evaluation
+
+### Code Quality and Security
+
+- Ruff: All checks passed.
+- Bandit: No security issues detected.
+- pip-audit: No known dependency vulnerabilities detected.
+- Pytest: 27 tests passed.
+- Code coverage: 90%.
+
+### Backend Performance Benchmark
+
+| Dataset Size | Processing Time | Peak RSS |
+|---|---:|---:|
+| 100 rows | 0.0646 s | 173.62 MB |
+| 1,000 rows | 0.0773 s | 175.92 MB |
+| 10,000 rows | 0.1826 s | 178.69 MB |
+| 50,000 rows | 0.6217 s | 216.84 MB |
+
+Benchmark performed locally on Apple MacBook Air M5 using synthetic time-series data. Includes validation, statistical analysis, anomaly detection and forecasting. Excludes Gemini API, network and browser latency. Peak RSS is cumulative process memory.
+
+### Google Lighthouse Audit
+
+| Category | Score |
+|---|---:|
+| Performance | 95/100 |
+| Accessibility | 100/100 |
+| Best Practices | 100/100 |
+| SEO | 100/100 |
+
+- Average Lighthouse score: 98.75/100.
+- Largest Contentful Paint: 2.4 seconds.
+- Total Blocking Time: 0 milliseconds.
+- Cumulative Layout Shift: 0.
+- Tested using Lighthouse 13.7.0 with mobile emulation and Slow 4G throttling.
+- Audit date: December 9, 2026.
+
+[View Lighthouse Audit Report](docs/lighthouse-report.html)
+
+These results represent local automated testing, not official hackathon scores or guarantees of complete security and accessibility.
