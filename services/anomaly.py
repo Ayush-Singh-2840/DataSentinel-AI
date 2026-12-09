@@ -90,7 +90,7 @@ def detect_anomalies(clean_df: pd.DataFrame) -> dict[str, Any]:
     val_arr = values.to_numpy(dtype=float)
     timestamps = clean_df["timestamp"]
 
-    anomaly_mask = (raw_preds == -1) & ((np.abs(z_arr) >= 1.65) | (decision_scores <= -0.06))
+    anomaly_mask = (raw_preds == -1) & (np.abs(z_arr) >= 1.65)
     anomaly_indices = np.where(anomaly_mask)[0].tolist()
 
     anomalies: list[dict[str, Any]] = []

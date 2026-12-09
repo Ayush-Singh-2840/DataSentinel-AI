@@ -32,3 +32,26 @@ def test_detect_anomalies_constant_series_returns_zero() -> None:
     report = detect_anomalies(df)
     assert report["anomaly_count"] == 0
     assert report["anomalies"] == []
+
+
+def test_anomaly_filter_rejects_post_spike_false_positives():
+    import random
+
+    rng = random.Random(42)
+    values = []
+
+    for i in range(120):
+        value = 500 + i * 4 + rng.randint(-30, 30)
+        if i in [25, 60, 95]:
+            value *= 3
+        values.append(value)
+
+    df = pd.DataFrame({
+        "timestamp": pd.date_range("2026-01-01", periods=120, freq="D"),
+        "value": values,
+    })
+
+    report = detect_anomalies(df)
+
+    assert report["anomaly_count"] == 3
+    assert set(report["anomaly_indices"]) == {25, 60, 95}
