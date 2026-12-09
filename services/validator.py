@@ -110,15 +110,8 @@ def _detect_numeric_columns(df: pd.DataFrame, exclude_cols: set[str]) -> list[st
     return numeric_cols
 
 
-def validate_and_load_csv(
-    raw_bytes: bytes,
-    filename: str,
-    config: AppConfig,
-    date_col: str | None = None,
-    target_col: str | None = None,
-) -> ValidatedDataset:
-    """Validate raw CSV bytes against security and schema constraints and parse into DataFrame."""
-    safe_filename = sanitize_identifier(filename or "uploaded.csv", fallback="uploaded.csv")
+def _decode_upload(raw_bytes: bytes, filename: str, config: AppConfig) -> str:
+    """Validate upload security and decode UTF-8 content."""
     if not filename or not filename.strip().lower().endswith(".csv"):
         raise ValidationError("Only .csv files are accepted.", status_code=400)
 
@@ -146,6 +139,11 @@ def validate_and_load_csv(
     if not decoded.strip():
         raise ValidationError("Uploaded CSV contains no readable data.", status_code=400)
 
+    return decoded
+
+
+def _parse_csv(decoded: str) -> pd.DataFrame:
+    """Parse CSV content and reject duplicate headers."""
     try:
         headers = next(csv.reader(io.StringIO(decoded), strict=True))
     except (csv.Error, StopIteration) as exc:
@@ -164,6 +162,11 @@ def validate_and_load_csv(
     except Exception as exc:
         raise ValidationError("Unable to parse CSV file.", status_code=400) from exc
 
+    return df
+
+
+def _validate_shape(df: pd.DataFrame, config: AppConfig) -> None:
+    """Enforce dataset dimensions and normalize headers."""
     if df.empty or len(df.columns) < 2:
         raise ValidationError(
             "CSV must contain at least one timestamp column and one numeric metric column.",
@@ -193,6 +196,10 @@ def validate_and_load_csv(
     if len(set(df.columns)) != len(df.columns):
         raise ValidationError("CSV contains duplicate column header names.", status_code=400)
 
+
+
+def _select_date_column(df: pd.DataFrame, date_col: str | None) -> tuple[str, list[str]]:
+    """Detect and validate the selected timestamp column."""
     available_date_cols = _detect_date_columns(df)
     if not available_date_cols:
         raise ValidationError(
@@ -216,6 +223,11 @@ def validate_and_load_csv(
             )
         available_date_cols = [chosen_date_col] + available_date_cols
 
+    return chosen_date_col, available_date_cols
+
+
+def _select_target_column(df: pd.DataFrame, chosen_date_col: str, target_col: str | None) -> tuple[str, list[str]]:
+    """Detect and validate the selected numeric metric."""
     available_numeric_cols = _detect_numeric_columns(df, exclude_cols={chosen_date_col})
     if not available_numeric_cols:
         raise ValidationError(
@@ -238,6 +250,26 @@ def validate_and_load_csv(
     numeric_target = pd.to_numeric(df[chosen_target_col], errors="coerce")
     if np.isinf(numeric_target.to_numpy(dtype=float)).any():
         raise ValidationError("Selected numeric metric contains infinite values.")
+
+    return chosen_target_col, available_numeric_cols
+
+
+def validate_and_load_csv(
+    raw_bytes: bytes,
+    filename: str,
+    config: AppConfig,
+    date_col: str | None = None,
+    target_col: str | None = None,
+) -> ValidatedDataset:
+    """Validate and prepare a CSV dataset for time-series analysis."""
+    safe_filename = sanitize_identifier(filename or "uploaded.csv", fallback="uploaded.csv")
+    decoded = _decode_upload(raw_bytes, filename, config)
+    df = _parse_csv(decoded)
+    _validate_shape(df, config)
+    chosen_date_col, available_date_cols = _select_date_column(df, date_col)
+    chosen_target_col, available_numeric_cols = _select_target_column(
+        df, chosen_date_col, target_col
+    )
 
     return ValidatedDataset(
         dataset_name=safe_filename,

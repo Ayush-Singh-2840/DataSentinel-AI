@@ -254,3 +254,64 @@ def test_gemini_cannot_override_critical_risk(test_config: AppConfig) -> None:
     assert result["source"] == "gemini"
     assert result["risk_level"] == "Critical"
     assert result["risk_level"] == fallback["risk_level"]
+
+
+def test_gemini_closes_client_on_success(test_config: AppConfig) -> None:
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.return_value.text = "{}"
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps", *_sample_inputs()
+        )
+
+        client.return_value.close.assert_called_once()
+
+    assert result["source"] == "gemini"
+
+
+def test_gemini_closes_client_on_failure(test_config: AppConfig) -> None:
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.side_effect = TimeoutError()
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps", *_sample_inputs()
+        )
+
+        client.return_value.close.assert_called_once()
+
+    assert result["source"] == "fallback"
+
+
+def test_gemini_cleanup_failure_preserves_result(test_config: AppConfig) -> None:
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.return_value.text = "{}"
+        client.return_value.close.side_effect = RuntimeError("Cleanup failed")
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps", *_sample_inputs()
+        )
+
+        client.return_value.close.assert_called_once()
+
+    assert result["source"] == "gemini"
+
+
+def test_gemini_invalid_json_closes_client(test_config: AppConfig) -> None:
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.return_value.text = "invalid JSON"
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps", *_sample_inputs()
+        )
+
+        client.return_value.close.assert_called_once()
+
+    assert result["source"] == "fallback"

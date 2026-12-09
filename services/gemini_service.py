@@ -308,6 +308,7 @@ def generate_ai_insights(
         "</telemetry_summary_json>"
     )
 
+    client = None
     try:
         timeout_ms = int(config.gemini_timeout_seconds * 1000)
         client = genai.Client(
@@ -374,3 +375,13 @@ def generate_ai_insights(
             "generated using DataSentinel deterministic intelligence engine."
         )
         return fallback
+
+    finally:
+        if client is not None:
+            try:
+                client.close()
+            except Exception as exc:  # noqa: BLE001
+                logger.warning(
+                    "Gemini client cleanup failed (%s)",
+                    type(exc).__name__,
+                )

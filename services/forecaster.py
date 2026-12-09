@@ -165,6 +165,13 @@ def _fit_and_rollout(
     )
     model.fit(x_matrix, y_vector)
 
+    # Combine fitted scaling and linear regression into one affine
+    # transformation to avoid repeated estimator validation.
+    scaler = model.named_steps["scaler"]
+    ridge = model.named_steps["ridge"]
+    coefficients = ridge.coef_ / scaler.scale_
+    intercept = float(ridge.intercept_ - np.dot(coefficients, scaler.mean_))
+
     # Recursive rollout without leaking future actuals
     history = list(train_values)
     preds: list[float] = []
@@ -185,7 +192,7 @@ def _fit_and_rollout(
             lags=lags,
             include_hourly=include_hourly,
         )
-        pred = float(model.predict(np.array([feat], dtype=float))[0])
+        pred = float(np.dot(feat, coefficients) + intercept)
         pred = float(np.clip(pred, lower_guard, upper_guard))
         preds.append(pred)
         history.append(pred)

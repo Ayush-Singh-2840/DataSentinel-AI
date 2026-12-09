@@ -49,13 +49,13 @@ def _safe_float(value: Any, decimals: int = 4) -> float:
     return round(num, decimals)
 
 
-def analyze_series(
+def _clean_series(
     df: pd.DataFrame,
     date_col: str,
     target_col: str,
-    min_valid_points: int = 15,
-) -> AnalysisBundle:
-    """Inspect data quality, clean time series, and compute vectorized statistics."""
+    min_valid_points: int,
+) -> tuple[pd.DataFrame, dict[str, Any], int]:
+    """Clean observations and generate data quality diagnostics."""
     raw_rows = len(df)
     exact_duplicate_rows = int(df.duplicated().sum())
     total_missing_cells_all_cols = int(df.isna().sum().sum())
@@ -116,6 +116,40 @@ def analyze_series(
     working["is_imputed"] = is_imputed.loc[working.index].to_numpy(dtype=bool)
     working = working.reset_index(drop=True)
 
+    n = len(working)
+    quality_report = {
+        "raw_rows": raw_rows,
+        "cleaned_rows": int(n),
+        "exact_duplicate_rows": exact_duplicate_rows,
+        "duplicate_timestamps": duplicate_timestamp_count,
+        "duplicate_timestamp_samples": duplicate_ts_samples,
+        "invalid_timestamps": invalid_timestamp_count,
+        "missing_target_values": missing_target_count,
+        "missing_target_pct": _safe_float((missing_target_count / max(1, raw_rows)) * 100.0, 2),
+        "missing_timestamp_samples": missing_timestamps_sample,
+        "total_missing_cells_all_cols": total_missing_cells_all_cols,
+        "imputed_points": imputed_count,
+        "completeness_pct": _safe_float(
+            float((parsed_ts.notna() & numeric_vals.notna()).mean()) * 100.0,
+            2,
+        ),
+        "cleaning_actions": [
+            f"Aggregated {duplicate_timestamp_count} duplicate timestamp record(s) by mean."
+            if duplicate_timestamp_count > 0
+            else "No duplicate timestamps found.",
+            f"Imputed {imputed_count} missing target value(s) via causal forward fill or leading-gap removal."
+            if imputed_count > 0
+            else "No missing target values required imputation.",
+        ],
+    }
+
+    return working, quality_report, valid_observed_count
+
+
+def _compute_statistics(
+    working: pd.DataFrame, valid_observed_count: int
+) -> dict[str, Any]:
+    """Compute descriptive statistics and time-series diagnostics."""
     values = working["value"].to_numpy(dtype=float)
     n = len(values)
     cadence_label, median_step_sec = _infer_cadence(working["timestamp"])
@@ -175,32 +209,6 @@ def analyze_series(
     if not np.isfinite(lag7_ac):
         lag7_ac = 0.0
 
-    quality_report = {
-        "raw_rows": raw_rows,
-        "cleaned_rows": int(n),
-        "exact_duplicate_rows": exact_duplicate_rows,
-        "duplicate_timestamps": duplicate_timestamp_count,
-        "duplicate_timestamp_samples": duplicate_ts_samples,
-        "invalid_timestamps": invalid_timestamp_count,
-        "missing_target_values": missing_target_count,
-        "missing_target_pct": _safe_float((missing_target_count / max(1, raw_rows)) * 100.0, 2),
-        "missing_timestamp_samples": missing_timestamps_sample,
-        "total_missing_cells_all_cols": total_missing_cells_all_cols,
-        "imputed_points": imputed_count,
-        "completeness_pct": _safe_float(
-            float((parsed_ts.notna() & numeric_vals.notna()).mean()) * 100.0,
-            2,
-        ),
-        "cleaning_actions": [
-            f"Aggregated {duplicate_timestamp_count} duplicate timestamp record(s) by mean."
-            if duplicate_timestamp_count > 0
-            else "No duplicate timestamps found.",
-            f"Imputed {imputed_count} missing target value(s) via causal forward fill or leading-gap removal."
-            if imputed_count > 0
-            else "No missing target values required imputation.",
-        ],
-    }
-
     statistics = {
         "observation_count": int(n),
         "valid_observed_count": valid_observed_count,
@@ -230,6 +238,21 @@ def analyze_series(
         "lag1_autocorr": _safe_float(lag1_ac, 3),
         "lag7_autocorr": _safe_float(lag7_ac, 3),
     }
+
+    return statistics
+
+
+def analyze_series(
+    df: pd.DataFrame,
+    date_col: str,
+    target_col: str,
+    min_valid_points: int = 15,
+) -> AnalysisBundle:
+    """Clean a time series and compute its quality and statistical summaries."""
+    working, quality_report, valid_observed_count = _clean_series(
+        df, date_col, target_col, min_valid_points
+    )
+    statistics = _compute_statistics(working, valid_observed_count)
 
     return AnalysisBundle(
         clean_df=working,

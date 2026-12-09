@@ -80,7 +80,8 @@ def detect_anomalies(clean_df: pd.DataFrame) -> dict[str, Any]:
         contamination=contamination,
         random_state=42,
     )
-    raw_preds = model.fit_predict(scaled_features)
+    # Fit once and reuse decision scores for anomaly classification.
+    model.fit(scaled_features)
     decision_scores = model.decision_function(scaled_features)
 
     # Require both Isolation Forest flag (-1) AND meaningful local deviation
@@ -90,7 +91,7 @@ def detect_anomalies(clean_df: pd.DataFrame) -> dict[str, Any]:
     val_arr = values.to_numpy(dtype=float)
     timestamps = clean_df["timestamp"]
 
-    anomaly_mask = (raw_preds == -1) & (np.abs(z_arr) >= 1.65)
+    anomaly_mask = (decision_scores < 0.0) & (np.abs(z_arr) >= 1.65)
     anomaly_indices = np.where(anomaly_mask)[0].tolist()
 
     anomalies: list[dict[str, Any]] = []

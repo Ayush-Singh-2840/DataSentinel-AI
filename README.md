@@ -222,3 +222,69 @@ https://data-sentinel-ai-pied.vercel.app
 - Automated security scans do not guarantee absence of vulnerabilities.
 - Previously recorded Lighthouse scores apply to the audited deployment.
 - 79 executable statements remain uncovered by automated tests.
+
+## Second Iteration: Performance and Code Quality Optimization
+
+The second engineering iteration improves maintainability,
+computational efficiency, and external API resource management.
+
+### Verified Performance Benchmarks
+
+Benchmarks compare the original submitted implementation
+against the optimized implementation using identical synthetic
+datasets and median execution times across five local runs.
+
+| Operation | Rows | Original | Optimized | Runtime Reduction |
+|---|---:|---:|---:|---:|
+| Forecasting | 10,000 | 16.154 ms | 9.960 ms | 38.34% |
+| Forecasting | 50,000 | 45.965 ms | 39.603 ms | 13.84% |
+| Anomaly detection | 10,000 | 150.053 ms | 120.286 ms | 19.84% |
+| Anomaly detection | 50,000 | 478.486 ms | 348.969 ms | 27.07% |
+
+### Engineering Improvements
+
+- Modular CSV validation with dedicated validation helpers.
+- Validator orchestration complexity reduced from 33 to 2.
+- Analyzer orchestration complexity reduced from 26 to 1.
+- Average measured cyclomatic complexity reduced from 6.35 to 5.60.
+- Combined fitted StandardScaler and Ridge coefficients into
+  an equivalent affine prediction transformation.
+- Removed redundant Isolation Forest scoring operations.
+- Preserved identical complete forecasting and anomaly outputs
+  on both benchmark datasets.
+- Detected all 20 injected spikes across both synthetic datasets.
+- Added guaranteed Gemini client cleanup on success and failure.
+- Added four regression tests covering Gemini resource management.
+
+### Latest Quality Verification
+
+| Quality Metric | Result |
+|---|---|
+| Automated tests | 51 passed |
+| Statement coverage | 91% |
+| Anomaly detection coverage | 100% |
+| Forecasting coverage | 97% |
+| Gemini service coverage | 93% |
+| Ruff lint checks | Passed |
+| Bandit security findings | 0 |
+| Security-scanned lines | 1,768 |
+| Known dependency vulnerabilities | 0 |
+| Maintainability grades | A across scanned modules |
+
+### Benchmark Scope and Limitations
+
+These are local component benchmarks, not production API
+latency measurements. Gemini network latency is excluded.
+Output equivalence was verified on the benchmark datasets,
+not every possible input.
+
+The 10,000-row anomaly benchmark flagged 233 observations,
+including all 10 injected spikes. The 50,000-row benchmark
+flagged exactly the 10 injected spikes. Detection precision
+therefore remains dataset-dependent.
+
+Function decomposition improves separation of responsibilities,
+although numerical maintainability indices decreased slightly
+in the validator and analyzer modules.
+
+Security scans do not guarantee the absence of vulnerabilities.
