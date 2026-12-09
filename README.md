@@ -109,7 +109,7 @@ gcloud run deploy datasentinel-ai \
 - Ruff: All checks passed.
 - Bandit: No security issues detected.
 - pip-audit: No known dependency vulnerabilities detected.
-- Pytest: 27 tests passed.
+- Pytest: 28 tests passed.
 - Code coverage: 90%.
 
 ### Backend Performance Benchmark
@@ -142,3 +142,37 @@ Benchmark performed locally on Apple MacBook Air M5 using synthetic time-series 
 [View Lighthouse Audit Report](docs/lighthouse-report.html)
 
 These results represent local automated testing, not official hackathon scores or guarantees of complete security and accessibility.
+
+## Production Validation and Regression Testing
+
+- Successfully deployed on Vercel.
+- Live Gemini AI integration verified.
+- Custom CSV upload and analysis verified.
+- Markdown, JSON and CSV report exports verified.
+- Minimum row, timestamp and numeric column validation verified.
+- Final automated test suite: 28 tests passed.
+- Overall statement coverage: 90%.
+- Anomaly detection module coverage: 100%.
+- Ruff: All checks passed.
+- Bandit: No issues detected.
+- pip-audit: No known vulnerabilities found.
+
+### Anomaly Detection Improvement
+
+Tested on a synthetic dataset containing 120 observations
+and three intentionally injected anomalies.
+
+| Metric | Before | After |
+|---|---:|---:|
+| True positives | 3 | 3 |
+| False positives | 3 | 0 |
+| Precision | 50% | 100% |
+| Recall | 100% | 100% |
+| F1 score | 66.67% | 100% |
+
+These metrics apply to this specific synthetic dataset
+and do not guarantee equivalent results on unseen data.
+
+### Live Application
+
+https://data-sentinel-ai-pied.vercel.app
