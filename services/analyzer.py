@@ -109,15 +109,11 @@ def analyze_series(
     is_imputed = working["value"].isna()
     imputed_count = int(is_imputed.sum())
 
-    # Time-aware linear interpolation + edge fill for ML continuity
-    working["value"] = (
-        working["value"]
-        .interpolate(method="linear")
-        .bfill()
-        .ffill()
-        .astype(float)
-    )
-    working["is_imputed"] = is_imputed.to_numpy(dtype=bool)
+    # Causal forward fill prevents future observations leaking into training.
+    working["value"] = working["value"].ffill()
+    working = working.dropna(subset=["value"]).copy()
+    working["value"] = working["value"].astype(float)
+    working["is_imputed"] = is_imputed.loc[working.index].to_numpy(dtype=bool)
     working = working.reset_index(drop=True)
 
     values = working["value"].to_numpy(dtype=float)
@@ -192,14 +188,14 @@ def analyze_series(
         "total_missing_cells_all_cols": total_missing_cells_all_cols,
         "imputed_points": imputed_count,
         "completeness_pct": _safe_float(
-            ((raw_rows - missing_target_count - invalid_timestamp_count) / max(1, raw_rows)) * 100.0,
+            float((parsed_ts.notna() & numeric_vals.notna()).mean()) * 100.0,
             2,
         ),
         "cleaning_actions": [
             f"Aggregated {duplicate_timestamp_count} duplicate timestamp record(s) by mean."
             if duplicate_timestamp_count > 0
             else "No duplicate timestamps found.",
-            f"Imputed {imputed_count} missing target value(s) via linear time interpolation."
+            f"Imputed {imputed_count} missing target value(s) via causal forward fill or leading-gap removal."
             if imputed_count > 0
             else "No missing target values required imputation.",
         ],

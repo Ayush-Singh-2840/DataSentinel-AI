@@ -40,3 +40,39 @@ def test_analyze_series_handles_hourly_cadence_and_insufficient_valid_rows() -> 
     sparse_df.loc[5:, "metric"] = None
     with pytest.raises(ValidationError):
         analyze_series(sparse_df, "timestamp", "metric", min_valid_points=15)
+
+
+def test_causal_missing_value_imputation() -> None:
+    import pandas as pd
+
+    from services.analyzer import analyze_series
+
+    df = pd.DataFrame({
+        "timestamp": pd.date_range("2026-01-01", periods=30),
+        "value": [None, 100, None, 900] + [200] * 26,
+    })
+
+    result = analyze_series(df, "timestamp", "value")
+    clean = result.clean_df
+
+    assert len(clean) == 29
+    assert clean.iloc[1]["value"] == 100
+    assert bool(clean.iloc[1]["is_imputed"])
+    assert result.quality_report["completeness_pct"] == 93.33
+
+
+def test_completeness_does_not_double_count() -> None:
+    import pandas as pd
+
+    from services.analyzer import analyze_series
+
+    df = pd.DataFrame({
+        "timestamp": ["invalid"] + [
+            f"2026-01-{i:02d}" for i in range(2, 21)
+        ],
+        "value": [None] + list(range(1, 20)),
+    })
+
+    result = analyze_series(df, "timestamp", "value")
+
+    assert result.quality_report["completeness_pct"] == 95.0

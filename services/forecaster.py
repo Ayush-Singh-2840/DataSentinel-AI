@@ -239,9 +239,17 @@ def generate_forecast(
     ma_val = float(np.mean(train_vals[-ma_window:]))
     ma_val_preds = np.full(shape=val_size, fill_value=ma_val, dtype=float)
 
-    ml_metrics = _compute_metrics(val_vals, ml_val_preds)
-    naive_metrics = _compute_metrics(val_vals, naive_val_preds)
-    ma_metrics = _compute_metrics(val_vals, ma_val_preds)
+    observed_mask = np.ones(val_size, dtype=bool)
+    if "is_imputed" in clean_df.columns:
+        observed_mask = ~clean_df["is_imputed"].iloc[train_size:].to_numpy(dtype=bool)
+
+    if not observed_mask.any():
+        from services.validator import ValidationError
+        raise ValidationError("Forecast validation requires observed holdout values.")
+
+    ml_metrics = _compute_metrics(val_vals[observed_mask], ml_val_preds[observed_mask])
+    naive_metrics = _compute_metrics(val_vals[observed_mask], naive_val_preds[observed_mask])
+    ma_metrics = _compute_metrics(val_vals[observed_mask], ma_val_preds[observed_mask])
 
     mae_imp = (
         ((naive_metrics["mae"] - ml_metrics["mae"]) / naive_metrics["mae"] * 100.0)
@@ -270,7 +278,7 @@ def generate_forecast(
     )
 
     # Estimate prediction interval width from chronological validation residuals
-    residuals = val_vals - ml_val_preds
+    residuals = val_vals[observed_mask] - ml_val_preds[observed_mask]
     residual_std = float(np.std(residuals, ddof=1)) if len(residuals) > 1 else float(ml_metrics["mae"] * 1.253)
     residual_std = max(residual_std, ml_metrics["mae"] * 0.5, 1e-6)
 
@@ -324,6 +332,7 @@ def generate_forecast(
         "horizon_steps": int(horizon),
         "train_size": int(train_size),
         "validation_size": int(val_size),
+        "evaluated_observations": int(observed_mask.sum()),
         "lags_used": full_lags,
         "metrics": {
             "ml_model": ml_metrics,

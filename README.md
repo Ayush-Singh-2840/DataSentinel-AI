@@ -109,7 +109,7 @@ gcloud run deploy datasentinel-ai \
 - Ruff: All checks passed.
 - Bandit: No security issues detected.
 - pip-audit: No known dependency vulnerabilities detected.
-- Pytest: 31 tests passed.
+- Pytest: 47 tests passed.
 - Code coverage: 90%.
 
 ### Backend Performance Benchmark
@@ -150,7 +150,7 @@ These results represent local automated testing, not official hackathon scores o
 - Custom CSV upload and analysis verified.
 - Markdown, JSON and CSV report exports verified.
 - Minimum row, timestamp and numeric column validation verified.
-- Final automated test suite: 31 tests passed.
+- Final automated test suite: 47 tests passed.
 - Overall statement coverage: 90%.
 - Anomaly detection module coverage: 100%.
 - Ruff: All checks passed.
@@ -187,3 +187,38 @@ https://data-sentinel-ai-pied.vercel.app
 - Dedicated regression tests for retry configuration and 503 fallback.
 
 - Explicit critical anomaly counts improve Gemini factual grounding.
+
+## Final Engineering Validation
+
+| Quality Parameter | Verified Result |
+|---|---|
+| Automated Tests | 47 passed |
+| Statement Coverage | 91% |
+| Ruff Linting | All checks passed |
+| Bandit Security Scan | Zero findings |
+| Python Dependency Audit | No known vulnerabilities |
+| Lines Scanned by Bandit | 1,715 |
+
+### Reliability and Security Improvements
+
+- Gemini transient-error retries and deterministic fallback.
+- Explicit distinction between total and critical anomalies.
+- Deterministic risk classification cannot be downgraded by Gemini.
+- Causal forward-fill preprocessing prevents future-value imputation leakage.
+- Forecast metrics exclude imputed holdout observations.
+- Constant and zero-value time series supported.
+- Duplicate CSV headers and infinite metric values rejected.
+- CSV formula-injection protection across dynamic export fields.
+- Malformed API inputs return controlled HTTP 400 responses.
+- Strict JSON export rejects non-finite numeric values.
+
+### Known Limitations
+
+- Rate limiting is process-local, not distributed.
+- Comprehensive concurrent load testing remains outstanding.
+- Nested export schema validation is partial.
+- Prediction intervals are heuristic, not calibrated guarantees.
+- Forecast accuracy depends on dataset characteristics.
+- Automated security scans do not guarantee absence of vulnerabilities.
+- Previously recorded Lighthouse scores apply to the audited deployment.
+- 79 executable statements remain uncovered by automated tests.

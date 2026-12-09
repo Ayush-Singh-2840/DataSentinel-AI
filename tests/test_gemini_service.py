@@ -221,3 +221,36 @@ def test_compact_payload_distinguishes_critical_anomalies() -> None:
 
     assert payload["anomalies"]["count"] == 2
     assert payload["anomalies"]["critical_count"] == 1
+
+
+def test_gemini_cannot_override_critical_risk(test_config: AppConfig) -> None:
+    quality, stats, anomalies, forecast = _sample_inputs()
+
+    anomalies["anomalies"] = [
+        {**anomalies["anomalies"][0], "severity": "Critical"}
+        for _ in range(3)
+    ]
+    anomalies["anomaly_count"] = 3
+    anomalies["anomaly_rate_pct"] = 3.03
+
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.return_value.text = (
+            json.dumps({"risk_level": "Low"})
+        )
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps",
+            quality, stats, anomalies, forecast,
+        )
+
+    fallback = generate_ai_insights(
+        replace(cfg, gemini_api_key=""),
+        "ops.csv", "timestamp", "rps",
+        quality, stats, anomalies, forecast,
+    )
+
+    assert result["source"] == "gemini"
+    assert result["risk_level"] == "Critical"
+    assert result["risk_level"] == fallback["risk_level"]

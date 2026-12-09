@@ -14,6 +14,9 @@ _FORMULA_PREFIXES = ("=", "+", "-", "@", "\t", "\r")
 
 def sanitize_csv_cell(value: Any) -> str:
     """Neutralize spreadsheet formula injection in exported CSV cells."""
+    if type(value) in (int, float):
+        return str(value)
+
     text = str(value) if value is not None else ""
     stripped = text.lstrip()
     if (text and text[0] in _FORMULA_PREFIXES) or (stripped and stripped[0] in _FORMULA_PREFIXES):
@@ -124,7 +127,7 @@ def build_markdown_report(analysis_result: dict[str, Any]) -> str:
 
 def build_json_report(analysis_result: dict[str, Any]) -> str:
     """Serialize sanitized JSON report with pretty formatting."""
-    return json.dumps(analysis_result, indent=2)
+    return json.dumps(analysis_result, indent=2, allow_nan=False)
 
 
 def build_csv_report(analysis_result: dict[str, Any]) -> str:
@@ -149,10 +152,10 @@ def build_csv_report(analysis_result: dict[str, Any]) -> str:
             [
                 "ANOMALY",
                 sanitize_csv_cell(anom["timestamp"]),
-                anom["value"],
-                anom["expected_value"],
+                sanitize_csv_cell(anom["value"]),
+                sanitize_csv_cell(anom["expected_value"]),
                 "",
-                anom["deviation_pct"],
+                sanitize_csv_cell(anom["deviation_pct"]),
                 sanitize_csv_cell(anom["severity"]),
                 sanitize_csv_cell(anom["reason"]),
             ]
@@ -163,10 +166,10 @@ def build_csv_report(analysis_result: dict[str, Any]) -> str:
             [
                 "FORECAST",
                 sanitize_csv_cell(pt["timestamp"]),
-                pt["predicted"],
-                pt["lower_bound"],
-                pt["upper_bound"],
-                pt["step"],
+                sanitize_csv_cell(pt["predicted"]),
+                sanitize_csv_cell(pt["lower_bound"]),
+                sanitize_csv_cell(pt["upper_bound"]),
+                sanitize_csv_cell(pt["step"]),
                 sanitize_csv_cell(analysis_result["forecast"]["model_name"]),
                 "Chronologically validated multi-step forecast",
             ]

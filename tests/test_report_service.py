@@ -95,3 +95,33 @@ def test_report_builders_output_valid_formats() -> None:
     csv_text = build_csv_report(sample)
     assert "'=HYPERLINK" in csv_text
     assert "FORECAST,2026-02-20" in csv_text
+
+
+def test_csv_numeric_values_and_malicious_strings() -> None:
+    assert sanitize_csv_cell(-100.5) == "-100.5"
+    assert sanitize_csv_cell(100) == "100"
+    assert sanitize_csv_cell("=1+1") == "'=1+1"
+    assert sanitize_csv_cell("  =1+1") == "'  =1+1"
+
+    sample = {
+        "anomalies": {
+            "anomalies": [{
+                "timestamp": "2026-01-01",
+                "value": "=1+1",
+                "expected_value": -100,
+                "deviation_pct": "@SUM(A1:A2)",
+                "severity": "High",
+                "reason": "Test",
+            }]
+        },
+        "forecast": {
+            "model_name": "Ridge",
+            "forecast_points": [],
+        },
+    }
+
+    result = build_csv_report(sample)
+
+    assert "'=1+1" in result
+    assert "'@SUM(A1:A2)" in result
+    assert ",-100," in result

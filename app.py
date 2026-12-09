@@ -284,6 +284,11 @@ def create_app(config: AppConfig | None = None) -> Flask:
         if not isinstance(body, dict):
             raise ValidationError("Invalid JSON request body.", status_code=400)
 
+        for field in ("date_col", "target_col"):
+            value = body.get(field)
+            if value is not None and not isinstance(value, str):
+                raise ValidationError(f"{field} must be a string.")
+
         date_col = body.get("date_col") or None
         target_col = body.get("target_col") or None
         horizon = _parse_horizon(body.get("horizon"), cfg)
@@ -328,21 +333,33 @@ def create_app(config: AppConfig | None = None) -> Flask:
         if not isinstance(report_data, dict) or not required_keys.issubset(report_data.keys()):
             raise ValidationError("Missing required analysis sections for report export.", status_code=400)
 
+        if any(not isinstance(report_data[key], dict) for key in required_keys):
+            raise ValidationError("Invalid analysis section structure.")
+
         base_name = sanitize_identifier(
             str(report_data["metadata"].get("dataset_name", "dataset")).removesuffix(".csv"),
             fallback="dataset",
         ).replace(" ", "_")
 
         if fmt == "markdown":
-            content = build_markdown_report(report_data)
+            try:
+                content = build_markdown_report(report_data)
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                raise ValidationError("Invalid report data structure.") from exc
             ext = "md"
             mimetype = "text/markdown"
         elif fmt == "json":
-            content = build_json_report(report_data)
+            try:
+                content = build_json_report(report_data)
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                raise ValidationError("Invalid report data structure.") from exc
             ext = "json"
             mimetype = "application/json"
         elif fmt == "csv":
-            content = build_csv_report(report_data)
+            try:
+                content = build_csv_report(report_data)
+            except (KeyError, TypeError, ValueError, AttributeError) as exc:
+                raise ValidationError("Invalid report data structure.") from exc
             ext = "csv"
             mimetype = "text/csv"
         else:

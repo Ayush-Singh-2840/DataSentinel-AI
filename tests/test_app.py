@@ -112,3 +112,62 @@ def test_rate_limiting_returns_429(test_config: AppConfig) -> None:
     third = client.post("/api/demo", json={"horizon": 7})
     assert third.status_code == 429
     assert "Retry-After" in third.headers
+
+
+def test_invalid_demo_column_types(test_config: AppConfig) -> None:
+    client = create_app(test_config).test_client()
+
+    for field in ("date_col", "target_col"):
+        for value in (123, [], {}, True):
+            response = client.post(
+                "/api/demo", json={field: value}
+            )
+            assert response.status_code == 400
+            assert "error" in response.get_json()
+
+
+def test_malformed_export_sections(test_config: AppConfig) -> None:
+    client = create_app(test_config).test_client()
+
+    payload = {
+        "metadata": [],
+        "data_quality": {},
+        "statistics": {},
+        "anomalies": {},
+        "forecast": {},
+        "insights": {},
+    }
+
+    for fmt in ("markdown", "json", "csv"):
+        response = client.post(
+            "/api/export",
+            json={"format": fmt, "report_data": payload},
+        )
+        assert response.status_code == 400
+        assert "error" in response.get_json()
+
+    payload["metadata"] = {}
+
+    for fmt in ("markdown", "csv"):
+        response = client.post(
+            "/api/export",
+            json={"format": fmt, "report_data": payload},
+        )
+        assert response.status_code == 400
+
+
+def test_json_export_rejects_nonfinite_values(test_config: AppConfig) -> None:
+    client = create_app(test_config).test_client()
+
+    payload = client.post("/api/demo").get_json()
+
+    for value in (float("nan"), float("inf"), float("-inf")):
+        payload["statistics"]["mean"] = value
+
+        response = client.post(
+            "/api/export",
+            json={"format": "json", "report_data": payload},
+        )
+
+        assert response.status_code == 400
+        assert "error" in response.get_json()

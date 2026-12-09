@@ -74,3 +74,51 @@ def test_validate_rejects_invalid_explicit_columns(test_config: AppConfig, synth
         validate_and_load_csv(synthetic_csv_bytes, "ok.csv", test_config, date_col="missing_col")
     with pytest.raises(ValidationError):
         validate_and_load_csv(synthetic_csv_bytes, "ok.csv", test_config, target_col="missing_col")
+
+
+@pytest.mark.parametrize("value", ["inf", "-inf", "Infinity"])
+def test_rejects_infinite_numeric_values(
+    test_config: AppConfig, value: str
+) -> None:
+    data = "timestamp,value\n" + "\n".join(
+        f"2026-01-{i:02d},{value if i == 10 else i}"
+        for i in range(1, 21)
+    )
+
+    with pytest.raises(ValidationError, match="infinite"):
+        validate_and_load_csv(
+            data.encode(), "infinite.csv", test_config
+        )
+
+
+@pytest.mark.parametrize("header", [
+    "timestamp,value,value",
+    "timestamp,value, value",
+])
+def test_rejects_duplicate_csv_headers(
+    test_config: AppConfig, header: str
+) -> None:
+    data = header + "\n" + "\n".join(
+        f"2026-01-{i:02d},{i},{i * 2}"
+        for i in range(1, 21)
+    )
+
+    with pytest.raises(ValidationError, match="duplicate"):
+        validate_and_load_csv(
+            data.encode(), "duplicate.csv", test_config
+        )
+
+
+def test_accepts_constant_numeric_series(test_config: AppConfig) -> None:
+    data = "timestamp,value\n" + "\n".join(
+        f"2026-01-{i:02d},100"
+        for i in range(1, 21)
+    )
+
+    result = validate_and_load_csv(
+        data.encode(), "constant.csv", test_config
+    )
+
+    assert result.target_col == "value"
+    assert result.raw_row_count == 20
+    assert result.dataframe["value"].nunique() == 1

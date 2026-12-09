@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import csv
 import io
 import re
 from dataclasses import dataclass
 
+import numpy as np
 import pandas as pd
 
 from services.config import AppConfig
@@ -103,7 +105,7 @@ def _detect_numeric_columns(df: pd.DataFrame, exclude_cols: set[str]) -> list[st
             continue
         numeric = pd.to_numeric(series, errors="coerce")
         valid_ratio = float(numeric.notna().mean())
-        if valid_ratio >= 0.65 and int(numeric.dropna().nunique()) >= 2:
+        if valid_ratio >= 0.65 and int(numeric.dropna().nunique()) >= 1:
             numeric_cols.append(col_str)
     return numeric_cols
 
@@ -143,6 +145,15 @@ def validate_and_load_csv(
 
     if not decoded.strip():
         raise ValidationError("Uploaded CSV contains no readable data.", status_code=400)
+
+    try:
+        headers = next(csv.reader(io.StringIO(decoded), strict=True))
+    except (csv.Error, StopIteration) as exc:
+        raise ValidationError("Invalid CSV header.") from exc
+
+    headers = [header.strip() for header in headers]
+    if len(headers) != len(set(headers)):
+        raise ValidationError("CSV contains duplicate column header names.")
 
     try:
         df = pd.read_csv(io.StringIO(decoded), skipinitialspace=True)
@@ -223,6 +234,10 @@ def validate_and_load_csv(
             f"Column '{sanitize_identifier(chosen_target_col)}' does not contain enough valid numeric values.",
             status_code=400,
         )
+
+    numeric_target = pd.to_numeric(df[chosen_target_col], errors="coerce")
+    if np.isinf(numeric_target.to_numpy(dtype=float)).any():
+        raise ValidationError("Selected numeric metric contains infinite values.")
 
     return ValidatedDataset(
         dataset_name=safe_filename,
