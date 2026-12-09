@@ -203,3 +203,21 @@ def test_gemini_503_graceful_fallback(test_config: AppConfig) -> None:
     assert result["gemini_available"] is False
     assert len(result["recommendations"]) >= 2
     assert result["executive_summary"]
+
+
+def test_compact_payload_distinguishes_critical_anomalies() -> None:
+    quality, stats, anomalies, forecast = _sample_inputs()
+
+    anomalies["anomalies"].append({
+        **anomalies["anomalies"][0],
+        "severity": "High",
+    })
+    anomalies["anomaly_count"] = 2
+
+    payload = _compact_telemetry_payload(
+        "ops.csv", "timestamp", "rps",
+        quality, stats, anomalies, forecast,
+    )
+
+    assert payload["anomalies"]["count"] == 2
+    assert payload["anomalies"]["critical_count"] == 1
