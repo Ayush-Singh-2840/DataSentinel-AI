@@ -187,7 +187,7 @@
           <div class="card-header-row">
             <div>
               <h2 id="forecast-chart-heading" class="section-title">Chronological Validation &amp; Future Forecast</h2>
-              <p class="section-desc">Out-of-sample holdout predictions and multi-step forecast with 95% confidence band.</p>
+              <p class="section-desc">Out-of-sample holdout predictions and multi-step forecast with estimated uncertainty band.</p>
             </div>
             <button
               type="button"
@@ -200,7 +200,7 @@
             </button>
           </div>
           <div class="chart-canvas-wrap">
-            <canvas id="forecast-chart" role="img" aria-label="Line chart of chronological validation fit and future forecast with 95 percent confidence intervals"></canvas>
+            <canvas id="forecast-chart" role="img" aria-label="Line chart of chronological validation fit and future forecast with estimated uncertainty bounds"></canvas>
           </div>
           <div id="forecast-accessible-table-wrap" class="accessible-table-wrap hidden" tabindex="0" aria-label="Forecast and validation data table">
             <table class="data-table" id="forecast-accessible-table"></table>

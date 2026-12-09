@@ -331,24 +331,60 @@
 
   function renderAnomalyChart(data) {
     const canvas = document.getElementById("anomaly-chart");
-    const timestamps = data.series.timestamps;
-    const values = data.series.values;
-    const baseline = data.series.baseline;
+    const fullTimestamps = data.series.timestamps;
+    const fullValues = data.series.values;
+    const fullBaseline = data.series.baseline;
     const anomalySet = new Set(data.anomalies.anomaly_indices || []);
 
-    const anomalyPoints = values.map(function (v, idx) {
-      return anomalySet.has(idx) ? v : null;
+    const total = fullValues.length;
+    const selected = new Set(anomalySet);
+    const bucketSize = Math.max(1, Math.ceil(total / 500));
+
+    if (total > 0) {
+      selected.add(0);
+      selected.add(total - 1);
+    }
+
+    for (let start = 0; start < total; start += bucketSize) {
+      const end = Math.min(start + bucketSize, total);
+      let min = start;
+      let max = start;
+      let baseMin = start;
+      let baseMax = start;
+
+      for (let i = start + 1; i < end; i++) {
+        if (fullValues[i] < fullValues[min]) min = i;
+        if (fullValues[i] > fullValues[max]) max = i;
+        if (fullBaseline[i] < fullBaseline[baseMin]) baseMin = i;
+        if (fullBaseline[i] > fullBaseline[baseMax]) baseMax = i;
+      }
+
+      selected.add(min);
+      selected.add(max);
+      selected.add(baseMin);
+      selected.add(baseMax);
+    }
+
+    const indices = Array.from(selected).sort(function (a, b) {
+      return a - b;
     });
+
+    const timestamps = indices.map(i => fullTimestamps[i]);
+    const values = indices.map(i => fullValues[i]);
+    const baseline = indices.map(i => fullBaseline[i]);
+    const anomalyPoints = indices.map(i =>
+      anomalySet.has(i) ? fullValues[i] : null
+    );
 
     canvas.setAttribute(
       "aria-label",
       "Time-series chart of " +
         data.metadata.target_column +
         " across " +
-        timestamps.length +
+        fullTimestamps.length +
         " observations with " +
         data.anomalies.anomaly_count +
-        " flagged anomalies."
+        " flagged anomalies. Displaying " + indices.length + " representative points. Full observations are available in the data table."
     );
 
     if (state.anomalyChart) {
@@ -362,11 +398,11 @@
     state.anomalyChart = new window.Chart(canvas.getContext("2d"), {
       type: "line",
       data: {
-        labels: timestamps,
+        labels: fullTimestamps,
         datasets: [
           {
             label: data.metadata.target_column,
-            data: values,
+            data: indices.map((x, i) => ({x, y: values[i]})),
             borderColor: "#38bdf8",
             backgroundColor: "rgba(56, 189, 248, 0.12)",
             borderWidth: 2,
@@ -376,7 +412,7 @@
           },
           {
             label: "Rolling Baseline",
-            data: baseline,
+            data: indices.map((x, i) => ({x, y: baseline[i]})),
             borderColor: "#94a3b8",
             borderDash: [5, 5],
             borderWidth: 1.5,
@@ -386,7 +422,7 @@
           },
           {
             label: "Detected Anomaly",
-            data: anomalyPoints,
+            data: indices.map((x, i) => ({x, y: anomalyPoints[i]})),
             borderColor: "#f87171",
             backgroundColor: "#ef4444",
             pointRadius: 6,
@@ -399,12 +435,15 @@
         responsive: true,
         maintainAspectRatio: false,
         animation: false,
+        parsing: false,
+        normalized: true,
         interaction: { mode: "index", intersect: false },
         plugins: {
           legend: { labels: { color: "#e2e8f0" } },
         },
         scales: {
           x: {
+            type: "category",
             ticks: { color: "#94a3b8", maxTicksLimit: 8 },
             grid: { color: "rgba(148, 163, 184, 0.12)" },
           },
@@ -448,7 +487,7 @@
         valSeries.length +
         " chronological validation steps and " +
         fcPoints.length +
-        " future predicted steps with 95 percent confidence bounds."
+        " future predicted steps with estimated uncertainty bounds."
     );
 
     if (state.forecastChart) {
@@ -482,7 +521,7 @@
             tension: 0.2,
           },
           {
-            label: "Upper 95% CI",
+            label: "Upper Estimate",
             data: upperData,
             borderColor: "rgba(52, 211, 153, 0.35)",
             backgroundColor: "rgba(52, 211, 153, 0.14)",
@@ -491,7 +530,7 @@
             fill: "+1",
           },
           {
-            label: "Lower 95% CI",
+            label: "Lower Estimate",
             data: lowerData,
             borderColor: "rgba(52, 211, 153, 0.35)",
             borderWidth: 1,
@@ -550,22 +589,93 @@
     const baseList = data.series.baseline;
     const impList = data.series.is_imputed;
 
-    tsList.forEach(function (ts, idx) {
-      const tr = createEl("tr");
-      tr.appendChild(createEl("td", "", ts));
-      tr.appendChild(createEl("td", "", valList[idx]));
-      tr.appendChild(createEl("td", "", baseList[idx]));
-      const status = anomIdx.has(idx) ? "Anomaly" : impList[idx] ? "Imputed" : "Normal";
-      tr.appendChild(createEl("td", "", status));
-      hBody.appendChild(tr);
+    const pageSize = 100;
+    const totalPages = Math.max(1, Math.ceil(tsList.length / pageSize));
+    let currentPage = 0;
+
+    const oldControls = document.getElementById("history-pagination");
+    if (oldControls) oldControls.remove();
+
+    const controls = createEl("div");
+    controls.id = "history-pagination";
+    controls.className = "card-header-row";
+    controls.setAttribute("role", "group");
+    controls.setAttribute("aria-label", "History table pagination");
+
+    const previousBtn = createEl("button", "btn btn-ghost", "Previous");
+    const nextBtn = createEl("button", "btn btn-ghost", "Next");
+    const pageStatus = createEl("span");
+
+    previousBtn.type = "button";
+    nextBtn.type = "button";
+
+    previousBtn.setAttribute("aria-controls", "history-accessible-table");
+    nextBtn.setAttribute("aria-controls", "history-accessible-table");
+    pageStatus.setAttribute("aria-live", "polite");
+    pageStatus.setAttribute("aria-atomic", "true");
+
+    function renderHistoryPage() {
+      clearEl(hBody);
+
+      const start = currentPage * pageSize;
+      const end = Math.min(start + pageSize, tsList.length);
+      const fragment = document.createDocumentFragment();
+
+      for (let idx = start; idx < end; idx++) {
+        const tr = createEl("tr");
+        tr.appendChild(createEl("td", "", tsList[idx]));
+        tr.appendChild(createEl("td", "", valList[idx]));
+        tr.appendChild(createEl("td", "", baseList[idx]));
+
+        const status = anomIdx.has(idx)
+          ? "Anomaly"
+          : impList[idx] ? "Imputed" : "Normal";
+
+        tr.appendChild(createEl("td", "", status));
+        fragment.appendChild(tr);
+      }
+
+      hBody.appendChild(fragment);
+
+      pageStatus.textContent =
+        " Rows " + (tsList.length ? start + 1 : 0) +
+        "-" + end + " of " + tsList.length +
+        " | Page " + (currentPage + 1) + " of " + totalPages + " ";
+
+      previousBtn.disabled = currentPage === 0;
+      nextBtn.disabled = currentPage >= totalPages - 1;
+    }
+
+    previousBtn.addEventListener("click", function () {
+      if (currentPage > 0) {
+        currentPage--;
+        renderHistoryPage();
+        if (previousBtn.disabled) nextBtn.focus();
+      }
     });
+
+    nextBtn.addEventListener("click", function () {
+      if (currentPage < totalPages - 1) {
+        currentPage++;
+        renderHistoryPage();
+        if (nextBtn.disabled) previousBtn.focus();
+      }
+    });
+
+    controls.appendChild(previousBtn);
+    controls.appendChild(pageStatus);
+    controls.appendChild(nextBtn);
+
     historyAccessibleTable.appendChild(hBody);
+    historyAccessibleTable.before(controls);
+
+    renderHistoryPage();
 
     // 2. Validation + Forecast accessible table
     clearEl(forecastAccessibleTable);
     const fHead = createEl("thead");
     const fRow = createEl("tr");
-    ["Phase", "Timestamp", "Actual / Predicted", "Lower 95% CI", "Upper 95% CI"].forEach(function (col) {
+    ["Phase", "Timestamp", "Actual / Predicted", "Lower Estimate", "Upper Estimate"].forEach(function (col) {
       const th = createEl("th", "", col);
       th.scope = "col";
       fRow.appendChild(th);

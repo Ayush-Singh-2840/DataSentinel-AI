@@ -104,7 +104,7 @@ def build_markdown_report(analysis_result: dict[str, Any]) -> str:
             "",
             f"**Forecast Outlook:** {insights['forecast_outlook']}",
             "",
-            "| Step | Timestamp | Predicted | Lower 95% CI | Upper 95% CI |",
+            "| Step | Timestamp | Predicted | Lower Estimate | Upper Estimate |",
             "| ---: | --- | ---: | ---: | ---: |",
         ]
     )

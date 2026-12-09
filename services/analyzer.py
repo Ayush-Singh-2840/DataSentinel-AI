@@ -107,13 +107,15 @@ def _clean_series(
         )
 
     is_imputed = working["value"].isna()
-    imputed_count = int(is_imputed.sum())
+    missing_before_fill = int(is_imputed.sum())
 
     # Causal forward fill prevents future observations leaking into training.
     working["value"] = working["value"].ffill()
     working = working.dropna(subset=["value"]).copy()
     working["value"] = working["value"].astype(float)
     working["is_imputed"] = is_imputed.loc[working.index].to_numpy(dtype=bool)
+    imputed_count = int(working["is_imputed"].sum())
+    dropped_leading_points = missing_before_fill - imputed_count
     working = working.reset_index(drop=True)
 
     n = len(working)
@@ -129,6 +131,7 @@ def _clean_series(
         "missing_timestamp_samples": missing_timestamps_sample,
         "total_missing_cells_all_cols": total_missing_cells_all_cols,
         "imputed_points": imputed_count,
+        "dropped_leading_points": dropped_leading_points,
         "completeness_pct": _safe_float(
             float((parsed_ts.notna() & numeric_vals.notna()).mean()) * 100.0,
             2,
@@ -137,9 +140,10 @@ def _clean_series(
             f"Aggregated {duplicate_timestamp_count} duplicate timestamp record(s) by mean."
             if duplicate_timestamp_count > 0
             else "No duplicate timestamps found.",
-            f"Imputed {imputed_count} missing target value(s) via causal forward fill or leading-gap removal."
+            f"Imputed {imputed_count} missing target value(s) via causal forward fill."
             if imputed_count > 0
             else "No missing target values required imputation.",
+            f"Removed {dropped_leading_points} leading missing observation(s).",
         ],
     }
 

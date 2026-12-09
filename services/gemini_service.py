@@ -198,7 +198,7 @@ def build_fallback_insights(
         f"Over the next {forecast_report['horizon_steps']} {stats['cadence'].lower()} intervals, '{safe_target}' "
         f"is projected to move from {forecast_report['summary']['last_observed']} to "
         f"{forecast_report['summary']['forecast_end_value']} ({proj_pct:+.1f}%). "
-        f"Confidence bands widen progressively with horizon step and assume no unmodeled external shocks."
+        f"Estimated uncertainty bands widen progressively with horizon step and assume no unmodeled external shocks."
     )
 
     return {

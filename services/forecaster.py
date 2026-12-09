@@ -1,4 +1,4 @@
-"""Chronologically validated ML forecasting with baseline comparison and confidence intervals."""
+"""Chronologically validated ML forecasting with baseline comparison and heuristic uncertainty estimates."""
 
 from __future__ import annotations
 
