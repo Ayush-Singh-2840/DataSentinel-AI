@@ -109,7 +109,7 @@ gcloud run deploy datasentinel-ai \
 - Ruff: All checks passed.
 - Bandit: No security issues detected.
 - pip-audit: No known dependency vulnerabilities detected.
-- Pytest: 28 tests passed.
+- Pytest: 30 tests passed.
 - Code coverage: 90%.
 
 ### Backend Performance Benchmark
@@ -150,7 +150,7 @@ These results represent local automated testing, not official hackathon scores o
 - Custom CSV upload and analysis verified.
 - Markdown, JSON and CSV report exports verified.
 - Minimum row, timestamp and numeric column validation verified.
-- Final automated test suite: 28 tests passed.
+- Final automated test suite: 30 tests passed.
 - Overall statement coverage: 90%.
 - Anomaly detection module coverage: 100%.
 - Ruff: All checks passed.
@@ -176,3 +176,12 @@ and do not guarantee equivalent results on unseen data.
 ### Live Application
 
 https://data-sentinel-ai-pied.vercel.app
+
+
+### Gemini API Resilience
+
+- Bounded automatic retries with exponential backoff and jitter.
+- Handles HTTP 429, 500, 502, 503 and 504.
+- Maximum three attempts per model request.
+- Deterministic fallback preserves analysis availability.
+- Dedicated regression tests for retry configuration and 503 fallback.

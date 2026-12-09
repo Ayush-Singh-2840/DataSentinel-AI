@@ -161,3 +161,45 @@ def test_compact_payload_sanitizes_prompt_injection_identifiers() -> None:
     assert "\n" not in payload["dataset_name"]
     assert ";" not in payload["date_column"]
     assert "\x00" not in payload["target_column"]
+
+
+def test_gemini_retry_configuration(test_config: AppConfig) -> None:
+    quality, stats, anomalies, forecast = _sample_inputs()
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.return_value.text = "{}"
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps",
+            quality, stats, anomalies, forecast,
+        )
+
+        options = client.call_args.kwargs["http_options"]
+        retry = options.retry_options
+
+        assert retry.attempts == 3
+        assert 503 in retry.http_status_codes
+        assert 429 in retry.http_status_codes
+        assert retry.max_delay == 2.0
+        assert result["source"] == "gemini"
+
+
+def test_gemini_503_graceful_fallback(test_config: AppConfig) -> None:
+    quality, stats, anomalies, forecast = _sample_inputs()
+    cfg = replace(test_config, gemini_api_key="fake-test-key-never-real")
+
+    with patch("services.gemini_service.genai.Client") as client:
+        client.return_value.models.generate_content.side_effect = (
+            RuntimeError("503 SERVICE_UNAVAILABLE")
+        )
+
+        result = generate_ai_insights(
+            cfg, "ops.csv", "timestamp", "rps",
+            quality, stats, anomalies, forecast,
+        )
+
+    assert result["source"] == "fallback"
+    assert result["gemini_available"] is False
+    assert len(result["recommendations"]) >= 2
+    assert result["executive_summary"]

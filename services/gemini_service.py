@@ -304,7 +304,17 @@ def generate_ai_insights(
         timeout_ms = int(config.gemini_timeout_seconds * 1000)
         client = genai.Client(
             api_key=api_key,
-            http_options=types.HttpOptions(timeout=timeout_ms),
+            http_options=types.HttpOptions(
+                timeout=timeout_ms,
+                retry_options=types.HttpRetryOptions(
+                    attempts=3,
+                    initial_delay=0.5,
+                    max_delay=2.0,
+                    exp_base=2.0,
+                    jitter=0.2,
+                    http_status_codes=[429, 500, 502, 503, 504],
+                ),
+            ),
         )
         candidate_models = [config.gemini_model]
         if config.gemini_model != "gemini-3.5-flash-lite":
